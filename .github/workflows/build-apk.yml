@@ -33,7 +33,9 @@ jobs:
           echo "$JAVA_VERSION_OUTPUT"
           echo "JAVA_HOME=${JAVA_HOME:-<unset>}"
 
+          set +o pipefail
           JAVA_MAJOR="$(printf '%s\n' "$JAVA_VERSION_OUTPUT" | awk -F '[".]' '/version/ { if ($2 == "1") print $3; else print $2; exit }')"
+          set -o pipefail
           if ! [[ "$JAVA_MAJOR" =~ ^[0-9]+$ ]]; then
             echo "::error::Could not detect the active Java major version."
             exit 1
@@ -49,6 +51,39 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+
+      - name: Accept Android SDK licenses and ensure API 37.0
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "::error::ANDROID_HOME / ANDROID_SDK_ROOT is not set on this runner."
+            exit 1
+          fi
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -z "${SDKMANAGER:-}" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::warning::sdkmanager not found under $SDK_ROOT/cmdline-tools; continuing with preinstalled SDK."
+            exit 0
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          set -o pipefail
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ]; then
+            echo "Installing platforms;android-37.0..."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0"
+          else
+            echo "Found preinstalled $SDK_ROOT/platforms/android-37.0"
+          fi
+          if [ ! -d "$SDK_ROOT/build-tools/37.0.0" ]; then
+            echo "Installing build-tools;37.0.0..."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;37.0.0"
+          else
+            echo "Found preinstalled $SDK_ROOT/build-tools/37.0.0"
+          fi
 
       - name: Create temporary debug keystore
         run: |
