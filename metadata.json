@@ -1,0 +1,6 @@
+{
+  "name": "WardFlow",
+  "description": "Unified hospital inpatient ward management app connecting Doctors, Nurses, Pharmacists, and Paramedic/Tech teams on a single real-time clinical platform with NEWS2 scoring, CPOE orders, MAR, pharmacy verification, dispatch queues, and SBAR handovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

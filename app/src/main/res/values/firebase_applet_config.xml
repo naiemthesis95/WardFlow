@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-wardflow-be7441ee-bad1-47d1-9863-7ca93da4e088</string>
+    <string name="recaptcha_site_key" translatable="false">6LdB5VMuAAAAAKouBKk9K-aa0s6IjGRf4irYQ98k</string>
+</resources>

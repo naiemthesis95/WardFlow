@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Authenticated clinician account profile and active ward role",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["DOCTOR", "NURSE", "PHARMACIST", "PARAMEDIC"] },
+        "department": { "type": "string" },
+        "staffId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Complete inpatient clinical record with no default dummy values",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mrn": { "type": "string" },
+        "bedNumber": { "type": "integer" },
+        "fullName": { "type": "string" },
+        "age": { "type": "string" },
+        "sex": { "type": "string" },
+        "weightKg": { "type": "string" },
+        "heightCm": { "type": "string" },
+        "egfr": { "type": "string" },
+        "bloodGroup": { "type": "string" },
+        "admissionDate": { "type": "string" },
+        "primaryDiagnosis": { "type": "string" },
+        "secondaryProblems": { "type": "string" },
+        "hpi": { "type": "string" },
+        "pmh": { "type": "string" },
+        "surgicalHistory": { "type": "string" },
+        "familyHistory": { "type": "string" },
+        "socialHistory": { "type": "string" },
+        "homeMedications": { "type": "string" },
+        "codeStatus": { "type": "string" },
+        "allergies": { "type": "string" },
+        "attendingName": { "type": "string" },
+        "residentName": { "type": "string" },
+        "nurseName": { "type": "string" },
+        "isolationPrecaution": { "type": "string" },
+        "dietStatus": { "type": "string" },
+        "mobilityStatus": { "type": "string" },
+        "dischargeReady": { "type": "boolean" },
+        "roundedToday": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "bedNumber", "createdAt", "updatedAt"]
+    },
+    "ClinicalEntry": {
+      "title": "ClinicalEntry",
+      "description": "Structured clinical record stored in typed subcollections (notes, orders, mar, vitals, labs, fluids, careLogs, tasks, messages, alerts, atmist, summaries)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/StaffProfile" }, "description": "Staff clinician profile" },
+    "/users/{userId}/patients/{patientId}": { "schema": { "$ref": "#/entities/Patient" }, "description": "Inpatient records" },
+    "/users/{userId}/notes/{noteId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "SOAP/Progress/Admission/Nursing/Pharmacy notes" },
+    "/users/{userId}/orders/{orderId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "CPOE orders" },
+    "/users/{userId}/mar/{marId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Medication administration records" },
+    "/users/{userId}/vitals/{vitalId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Bedside vitals and NEWS2 scores" },
+    "/users/{userId}/labs/{labId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Lab results and imaging reports" },
+    "/users/{userId}/fluids/{fluidId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Intake and output fluid balance" },
+    "/users/{userId}/careLogs/{logId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "IV lines, drains, wounds, mobility logs" },
+    "/users/{userId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Closed-loop dispatch tasks" },
+    "/users/{userId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Cross-role intercommunication chat messages" },
+    "/users/{userId}/alerts/{alertId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "Critical clinical alerts" },
+    "/users/{userId}/atmist/{atmistId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "ATMIST pre-hospital handovers" },
+    "/users/{userId}/summaries/{summaryId}": { "schema": { "$ref": "#/entities/ClinicalEntry" }, "description": "AI case summaries, SBAR handovers, and discharge summaries" }
+  }
+}

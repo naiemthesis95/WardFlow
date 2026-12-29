@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRole(role) {
+      return role in ['DOCTOR', 'NURSE', 'PHARMACIST', 'PARAMEDIC'];
+    }
+
+    function isAllowedSubCol(col) {
+      return col in [
+        'notes', 'orders', 'mar', 'vitals', 'labs', 'fluids',
+        'careLogs', 'tasks', 'messages', 'alerts', 'atmist', 'summaries'
+      ];
+    }
+
+    function isValidStaffProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             isValidRole(data.role) &&
+             (!('department' in data) || data.department == null || (data.department is string && data.department.size() <= 120)) &&
+             (!('staffId' in data) || data.staffId == null || (data.staffId is string && data.staffId.size() <= 64)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidPatient(data, userId) {
+      return data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160 &&
+             data.bedNumber is int && data.bedNumber >= 1 && data.bedNumber <= 20 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt) &&
+             (!('mrn' in data) || data.mrn == null || (data.mrn is string && data.mrn.size() <= 64)) &&
+             (!('age' in data) || data.age == null || (data.age is string && data.age.size() <= 24)) &&
+             (!('sex' in data) || data.sex == null || (data.sex is string && data.sex.size() <= 32)) &&
+             (!('primaryDiagnosis' in data) || data.primaryDiagnosis == null || (data.primaryDiagnosis is string && data.primaryDiagnosis.size() <= 300)) &&
+             (!('allergies' in data) || data.allergies == null || (data.allergies is string && data.allergies.size() <= 1000)) &&
+             (!('aiSummary' in data) || data.aiSummary == null || (data.aiSummary is string && data.aiSummary.size() <= 8000)) &&
+             (!('aiManagement' in data) || data.aiManagement == null || (data.aiManagement is string && data.aiManagement.size() <= 8000)) &&
+             (!('dischargeReady' in data) || data.dischargeReady == null || data.dischargeReady is bool) &&
+             (!('roundedToday' in data) || data.roundedToday == null || data.roundedToday is bool);
+    }
+
+    function isValidGenericEntry(data, userId) {
+      return data.userId == userId &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt) &&
+             (!('patientId' in data) || data.patientId == null || (data.patientId is string && data.patientId.size() <= 128)) &&
+             (!('title' in data) || data.title == null || (data.title is string && data.title.size() <= 240)) &&
+             (!('body' in data) || data.body == null || (data.body is string && data.body.size() <= 8000)) &&
+             (!('details' in data) || data.details == null || (data.details is string && data.details.size() <= 4000)) &&
+             (!('flagged' in data) || data.flagged == null || data.flagged is bool) &&
+             (!('acknowledged' in data) || data.acknowledged == null || data.acknowledged is bool);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'role', 'department', 'staffId', 'createdAt', 'updatedAt']) &&
+        isValidStaffProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidStaffProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'department', 'staffId', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /patients/{patientId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(patientId);
+        allow create: if isOwner(userId) && isValidId(patientId) &&
+          incoming().keys().hasAll(['userId', 'fullName', 'bedNumber', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'mrn', 'bedNumber', 'fullName', 'age', 'sex', 'weightKg', 'heightCm', 'egfr',
+            'bloodGroup', 'admissionDate', 'primaryDiagnosis', 'secondaryProblems', 'hpi', 'pmh',
+            'surgicalHistory', 'familyHistory', 'socialHistory', 'homeMedications', 'codeStatus',
+            'allergies', 'attendingName', 'residentName', 'nurseName', 'isolationPrecaution',
+            'dietStatus', 'mobilityStatus', 'aiSummary', 'aiManagement', 'dischargeReady',
+            'roundedToday', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidPatient(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(patientId) &&
+          isValidPatient(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'mrn', 'bedNumber', 'fullName', 'age', 'sex', 'weightKg', 'heightCm', 'egfr',
+            'bloodGroup', 'admissionDate', 'primaryDiagnosis', 'secondaryProblems', 'hpi', 'pmh',
+            'surgicalHistory', 'familyHistory', 'socialHistory', 'homeMedications', 'codeStatus',
+            'allergies', 'attendingName', 'residentName', 'nurseName', 'isolationPrecaution',
+            'dietStatus', 'mobilityStatus', 'aiSummary', 'aiManagement', 'dischargeReady',
+            'roundedToday', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(patientId);
+      }
+
+      match /{subCol}/{docId} {
+        allow list: if isAllowedSubCol(subCol) && isOwner(userId);
+        allow get: if isAllowedSubCol(subCol) && isOwner(userId) && isValidId(docId);
+        allow create: if isAllowedSubCol(subCol) && isOwner(userId) && isValidId(docId) &&
+          incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'patientId', 'category', 'title', 'status', 'priority', 'channel',
+            'senderName', 'senderRole', 'targetRole', 'body', 'details', 'signedBy',
+            'timestampLabel', 'extraA', 'extraB', 'extraC', 'extraD',
+            'flagged', 'acknowledged', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidGenericEntry(incoming(), userId);
+        allow update: if isAllowedSubCol(subCol) && isOwner(userId) && isValidId(docId) &&
+          isValidGenericEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'patientId', 'category', 'title', 'status', 'priority', 'channel',
+            'senderName', 'senderRole', 'targetRole', 'body', 'details', 'signedBy',
+            'timestampLabel', 'extraA', 'extraB', 'extraC', 'extraD',
+            'flagged', 'acknowledged', 'updatedAt'
+          ]);
+        allow delete: if isAllowedSubCol(subCol) && isOwner(userId) && isValidId(docId);
+      }
+    }
+  }
+}
